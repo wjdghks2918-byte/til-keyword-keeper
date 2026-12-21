@@ -1,7 +1,16 @@
+# 버튼추가 4차수정
+
 import tkinter as tk
 from tkinter import messagebox, scrolledtext
 from datetime import datetime
 from pathlib import Path
+
+import os
+import threading
+
+from anthropic import Anthropic
+from pydantic import BaseModel
+
 
 
 # =========================
@@ -535,3 +544,237 @@ extract_button = tk.Button(
 )
 
 extract_button.pack(pady=5)
+
+# =========================
+# AI 키워드 추출 결과 형식
+# =========================
+
+class KeywordResult(BaseModel):
+    keywords: list[str]
+
+
+# =========================
+# AI 키워드 자동 추출
+# =========================
+
+def extract_ai_keywords():
+
+    check_date()
+
+    content = result_text.get(
+        "1.0",
+        tk.END
+    ).strip()
+
+    if not content:
+        messagebox.showwarning(
+            "알림",
+            "먼저 공부한 내용을 작성해주세요."
+        )
+        return
+
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        messagebox.showerror(
+            "API 키 오류",
+            "ANTHROPIC_API_KEY를 설정해주세요."
+        )
+        return
+
+    # 분석 시작
+    extract_button.config(
+        state=tk.DISABLED,
+        text="AI 분석 중..."
+    )
+
+    request_date = today
+
+    # AI 요청은 별도 작업에서 실행
+    def worker():
+
+        try:
+
+            client = Anthropic(timeout=30.0)
+
+            response = client.messages.parse(
+                model="claude-haiku-5-5",
+                max_tokens=500,
+
+                messages=[
+                    {
+                        "role": "user",
+                        "content": f"""
+너는 초보 개발자의 TIL 학습 도우미야.
+
+다음 학습 내용을 분석해서
+가장 중요한 핵심 키워드를 추출해줘.
+
+조건:
+1. 핵심 키워드는 3~8개 추천해.
+2. Python, Git 등 기술 용어를 우선해.
+3. 글에서 직접 언급하지 않았더라도
+   학습 내용과 명확하게 관련된 개념은 추천할 수 있어.
+4. 관련성이 낮은 키워드는 제외해.
+5. 키워드는 한국어 또는 일반적인 기술 명칭으로 작성해.
+6. 빈 내용이나 의미 없는 글에서는 키워드를 만들지 마.
+
+학습 내용:
+<til>
+{content}
+</til>
+"""
+                    }
+                ],
+
+                output_format=KeywordResult
+            )
+
+            result = response.parsed_output
+
+            if result is None:
+                raise ValueError("AI 분석 결과가 비어 있습니다.")
+
+            found_keywords = result.keywords
+
+            root.after(
+                0,
+                lambda: finish_extraction(
+                    found_keywords,
+                    request_date
+                )
+            )
+
+        except Exception as error:
+
+            error_message = str(error)
+
+            root.after(
+                0,
+                lambda: extraction_error(
+                    error_message
+                )
+            )
+
+    threading.Thread(
+        target=worker,
+        daemon=True
+    ).start()
+
+
+# =========================
+# 추출 결과 저장
+# =========================
+
+def finish_extraction(found_keywords, request_date):
+
+    # 날짜가 바뀌었다면 이전 날짜 결과를 저장하지 않음
+    check_date()
+
+    if request_date != today:
+        extraction_error(
+            "날짜가 변경되었습니다. 다시 분석해주세요."
+        )
+        return
+
+    added_keywords = []
+
+    for keyword in found_keywords:
+
+        keyword = keyword.strip()
+
+        if not keyword:
+            continue
+
+        # 대소문자를 구분하지 않고 중복 확인
+        if any(
+            keyword.casefold() == saved.casefold()
+            for saved in keywords
+        ):
+            continue
+
+        if len(added_keywords) >= 8:
+            break
+
+        keywords.append(keyword)
+
+        keyword_list.insert(
+            tk.END,
+            keyword
+        )
+
+        added_keywords.append(keyword)
+
+    if added_keywords:
+
+        with open(
+            KEYWORD_FILE,
+            "a",
+            encoding="utf-8"
+        ) as file:
+
+            for keyword in added_keywords:
+
+                file.write(
+                    f"{today}|{keyword}\n"
+                )
+
+    extract_button.config(
+        state=tk.NORMAL,
+        text="🤖 AI 키워드 자동 추출"
+    )
+
+    if added_keywords:
+
+        messagebox.showinfo(
+            "AI 분석 완료",
+            f"{len(added_keywords)}개의 키워드를 추가했습니다.\n\n"
+            + "\n".join(added_keywords)
+        )
+
+    else:
+
+        messagebox.showinfo(
+            "AI 분석 완료",
+            "새롭게 추가할 키워드가 없습니다."
+        )
+
+
+# =========================
+# AI 분석 오류 처리
+# =========================
+
+def extraction_error(error_message):
+
+    extract_button.config(
+        state=tk.NORMAL,
+        text="🤖 AI 키워드 자동 추출"
+    )
+
+    messagebox.showerror(
+        "AI 분석 오류",
+        f"키워드를 추출하지 못했습니다.\n\n"
+        f"{error_message}"
+    )
+
+response = client.messages.parse(
+    model="claude-haiku-5-5",
+    ...
+)
+
+# TIL 저장 버튼
+
+# =========================
+# AI 키워드 추출 버튼
+# =========================
+
+extract_button = tk.Button(
+    root,
+    text="🤖 AI 키워드 자동 추출",
+    command=extract_ai_keywords,
+    width=25,
+    bg="#4F46E5",
+    fg="white",
+    font=("Arial", 11, "bold")
+)
+
+extract_button.pack(pady=10)
+
