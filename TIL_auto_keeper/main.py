@@ -388,6 +388,12 @@ def save_til():
 # 8. GUI 화면 생성
 # =========================
 
+def extract_ai_keywords():
+    messagebox.showinfo(
+        "Claude 연결 테스트",
+        "Claude 버튼이 정상적으로 연결되었습니다!"
+    )
+
 root = tk.Tk()
 
 root.title("📚 TIL 자동 작성 프로그램")
