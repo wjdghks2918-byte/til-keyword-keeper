@@ -475,6 +475,17 @@ delete_button = tk.Button(
 
 delete_button.pack(pady=5)
 
+# 키워드 모두 제거 버튼
+clear_button = tk.Button(
+    root,
+    text="🗑 키워드 모두 제거",
+    command=clear_all_keywords,
+    width=25,
+    bg="#DC2626",
+    fg="white"
+)
+
+clear_button.pack(pady=5)
 
 # TIL 초안 생성 버튼
 generate_button = tk.Button(
@@ -501,7 +512,7 @@ result_label.pack(pady=5)
 result_text = scrolledtext.ScrolledText(
     root,
     width=85,
-    height=15,
+    height=10,
     font=("Arial", 10),
     wrap=tk.WORD
 )
@@ -510,9 +521,8 @@ result_text.pack(
     padx=15,
     pady=5,
     fill=tk.BOTH,
-    expand=True
+    expand=false
 )
-
 
 # TIL 저장 버튼
 save_til_button = tk.Button(
@@ -521,6 +531,18 @@ save_til_button = tk.Button(
     command=save_til,
     width=25
 )
+
+# Claude AI 키워드 추출 버튼
+extract_button = tk.Button(
+    root,
+    text="🤖 Claude AI 키워드 추출",
+    command=extract_ai_keywords,
+    width=30,
+    bg="#4F46E5",
+    fg="white"
+)
+
+extract_button.pack(pady=5)
 
 save_til_button.pack(pady=15)
 
@@ -951,4 +973,56 @@ def extraction_error(error_message):
         "AI 분석 오류",
         f"키워드를 추출하지 못했습니다.\n\n"
         f"{error_message}"
+    )
+
+def clear_all_keywords():
+
+    check_date()
+
+    if not keywords:
+        messagebox.showinfo(
+            "알림",
+            "삭제할 키워드가 없습니다."
+        )
+        return
+
+    confirm = messagebox.askyesno(
+        "전체 삭제",
+        "오늘의 모든 키워드를 삭제하시겠습니까?"
+    )
+
+    if not confirm:
+        return
+
+    try:
+        if KEYWORD_FILE.exists():
+
+            lines = KEYWORD_FILE.read_text(
+                encoding="utf-8"
+            ).splitlines()
+
+            remaining = [
+                line for line in lines
+                if not line.startswith(f"{today}|")
+            ]
+
+            KEYWORD_FILE.write_text(
+                "\n".join(remaining)
+                + ("\n" if remaining else ""),
+                encoding="utf-8"
+            )
+
+    except OSError as error:
+        messagebox.showerror(
+            "삭제 오류",
+            str(error)
+        )
+        return
+
+    keywords.clear()
+    keyword_list.delete(0, tk.END)
+
+    messagebox.showinfo(
+        "완료",
+        "오늘의 키워드를 모두 삭제했습니다."
     )
