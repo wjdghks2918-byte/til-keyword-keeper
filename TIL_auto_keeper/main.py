@@ -561,24 +561,129 @@ def extract_ai_keywords():
 
     check_date()
 
-    content = result_text.get(
-        "1.0",
-        tk.END
-    ).strip()
+    # 1. 작성한 내용 가져오기
+    content = result_text.get("1.0", tk.END).strip()
 
     if not content:
         messagebox.showwarning(
             "알림",
-            "먼저 공부한 내용을 작성해주세요."
+            "분석할 공부 내용을 먼저 작성해주세요."
         )
         return
 
+    # 2. API 키 확인
     if not os.getenv("ANTHROPIC_API_KEY"):
         messagebox.showerror(
-            "API 키 오류",
-            "ANTHROPIC_API_KEY를 설정해주세요."
+            "API 오류",
+            "Claude API 키가 설정되지 않았습니다."
         )
         return
+
+    try:
+        extract_button.config(state=tk.DISABLED)
+        root.update_idletasks()
+
+        # 3. Claude AI 연결
+        client = Anthropic(timeout=30.0)
+
+        # 4. 작성한 내용 분석
+        response = client.messages.parse(
+            model="claude-haiku-5-5",
+            max_tokens=500,
+            messages=[
+                {
+                    "role": "user",
+                    "content": f"""
+너는 개발 공부 내용을 정리하는 AI야.
+
+다음 글을 읽고 핵심 학습 키워드를 추출해줘.
+
+규칙:
+1. 중요한 개발 개념을 3~8개 추출해.
+2. 중복되는 개념은 하나로 합쳐.
+3. 너무 일반적인 단어는 제외해.
+4. 글의 핵심 주제를 반영해.
+5. 실제로 공부한 내용과 관련된 키워드만 추출해.
+
+학습 내용:
+{content}
+"""
+                }
+            ],
+            output_format=KeywordResult
+        )
+
+        # 5. AI 분석 결과 가져오기
+        result = response.parsed_output
+
+        if result is None:
+            raise ValueError("AI 분석 결과가 없습니다.")
+
+        found_keywords = result.keywords
+
+        # 6. 중복 키워드 제거
+        new_keywords = []
+
+        existing = {
+            keyword.casefold()
+            for keyword in keywords
+        }
+
+        for keyword in found_keywords:
+
+            keyword = keyword.strip()
+
+            if not keyword:
+                continue
+
+            if keyword.casefold() in existing:
+                continue
+
+            existing.add(keyword.casefold())
+            new_keywords.append(keyword)
+
+            if len(new_keywords) >= 8:
+                break
+
+        # 7. 키워드 파일에 저장
+        if new_keywords:
+
+            with open(
+                KEYWORD_FILE,
+                "a",
+                encoding="utf-8"
+            ) as file:
+
+                for keyword in new_keywords:
+                    file.write(f"{today}|{keyword}\n")
+
+        # 8. 화면에 키워드 표시
+        for keyword in new_keywords:
+
+            keywords.append(keyword)
+            keyword_list.insert(tk.END, keyword)
+
+        # 9. 완료 안내
+        messagebox.showinfo(
+            "AI 분석 완료",
+            "추출된 핵심 키워드:\n\n"
+            + (
+                "\n".join(new_keywords)
+                if new_keywords
+                else "새로 추가할 키워드가 없습니다."
+            )
+        )
+
+    except Exception as error:
+
+        messagebox.showerror(
+            "AI 분석 실패",
+            str(error)
+        )
+
+    finally:
+
+        extract_button.config(state=tk.NORMAL)
 
     # 분석 시작
     extract_button.config(
@@ -789,4 +894,3 @@ def extraction_error(error_message):
         f"키워드를 추출하지 못했습니다.\n\n"
         f"{error_message}"
     )
-    
