@@ -642,9 +642,6 @@ class KeywordResult(BaseModel):
 # =========================
 # AI 키워드 자동 추출
 # =========================
-
-def extract_ai_keywords():
-
     check_date()
 
     # 1. 작성한 내용 가져오기
@@ -1032,3 +1029,111 @@ def clear_all_keywords():
         "완료",
         "오늘의 키워드를 모두 삭제했습니다."
     )
+
+import os
+from anthropic import Anthropic
+from pydantic import BaseModel
+
+# Claude가 반환할 결과 형식
+class KeywordResult(BaseModel):
+    keywords: list[str]
+
+
+# Claude AI 키워드 추출
+def extract_ai_keywords():
+
+    check_date()
+
+    # 작성창에서 공부한 내용 가져오기
+    content = result_text.get("1.0", tk.END).strip()
+
+    if not content:
+        messagebox.showwarning(
+            "알림",
+            "먼저 TIL 내용을 작성해주세요."
+        )
+        return
+
+    # API 키 확인
+    if not os.getenv("ANTHROPIC_API_KEY"):
+        messagebox.showerror(
+            "연결 오류",
+            "Claude API 키가 설정되지 않았습니다."
+        )
+        return
+
+    extract_button.config(
+        state=tk.DISABLED,
+        text="Claude 분석 중..."
+    )
+
+    try:
+        client = Anthropic(timeout=30.0)
+
+        response = client.messages.parse(
+            model="claude-haiku-5-5",
+            max_tokens=500,
+            messages=[
+                {
+                    "role": "user",
+                    "content": (
+                        "다음 TIL 내용을 분석해 핵심 학습 키워드를 "
+                        "3~8개 추출해줘. 중복은 제외하고 "
+                        "실제로 공부한 내용을 중심으로 정리해.\n\n"
+                        + content
+                    )
+                }
+            ],
+            output_format=KeywordResult
+        )
+
+        if response.parsed_output is None:
+            raise ValueError("Claude의 분석 결과가 비어 있습니다.")
+
+        found_keywords = response.parsed_output.keywords
+
+        existing = {word.casefold() for word in keywords}
+        added = []
+
+        for word in found_keywords:
+            word = word.strip()
+
+            if not word or word.casefold() in existing:
+                continue
+
+            existing.add(word.casefold())
+            added.append(word)
+
+            if len(added) == 8:
+                break
+
+        # 파일에 먼저 저장
+        if added:
+            with open(KEYWORD_FILE, "a", encoding="utf-8") as file:
+                for word in added:
+                    file.write(f"{today}|{word}\n")
+
+        # 화면에 표시
+        for word in added:
+            keywords.append(word)
+            keyword_list.insert(tk.END, word)
+
+        messagebox.showinfo(
+            "Claude 분석 완료",
+            "추가된 키워드:\n\n"
+            + ("\n".join(added) if added else "새 키워드 없음")
+        )
+
+    except Exception as error:
+        messagebox.showerror(
+            "Claude 연결 오류",
+            str(error)
+        )
+
+    finally:
+        extract_button.config(
+            state=tk.NORMAL,
+            text="🤖 Claude AI 키워드 추출"
+        )
+
+        
