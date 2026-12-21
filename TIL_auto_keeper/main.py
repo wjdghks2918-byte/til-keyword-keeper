@@ -521,7 +521,7 @@ result_text.pack(
     padx=15,
     pady=5,
     fill=tk.BOTH,
-    expand=false
+    expand=False
 )
 
 # TIL 저장 버튼
