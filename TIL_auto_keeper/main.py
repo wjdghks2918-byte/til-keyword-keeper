@@ -522,3 +522,16 @@ def extract_keywords():
         f"{len(found_keywords)}개의 키워드를 추가했습니다.\n\n"
         + ", ".join(found_keywords)
     )
+
+    # TIL 초안 생성 버튼
+
+    # 자동 키워드 추출 버튼
+
+extract_button = tk.Button(
+    root,
+    text="🔍 키워드 자동 추출",
+    command=extract_keywords,
+    width=25
+)
+
+extract_button.pack(pady=5)
