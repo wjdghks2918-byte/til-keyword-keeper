@@ -160,6 +160,64 @@ def delete_keyword():
 
         return
 
+    # =========================
+# 키워드 모두 제거
+# =========================
+
+def clear_all_keywords():
+
+    check_date()
+
+    if not keywords:
+        messagebox.showinfo(
+            "알림",
+            "삭제할 키워드가 없습니다."
+        )
+        return
+
+    confirm = messagebox.askyesno(
+        "전체 삭제 확인",
+        "오늘 저장한 모든 키워드를 삭제하시겠습니까?"
+    )
+
+    if not confirm:
+        return
+
+    try:
+        # 오늘 날짜의 키워드만 파일에서 제거
+        if KEYWORD_FILE.exists():
+
+            lines = KEYWORD_FILE.read_text(
+                encoding="utf-8"
+            ).splitlines()
+
+            remaining = [
+                line for line in lines
+                if not line.startswith(f"{today}|")
+            ]
+
+            KEYWORD_FILE.write_text(
+                "\n".join(remaining)
+                + ("\n" if remaining else ""),
+                encoding="utf-8"
+            )
+
+    except OSError as error:
+        messagebox.showerror(
+            "삭제 오류",
+            f"키워드를 삭제하지 못했습니다.\n{error}"
+        )
+        return
+
+    # 화면과 메모리에 저장된 키워드 제거
+    keywords.clear()
+    keyword_list.delete(0, tk.END)
+
+    messagebox.showinfo(
+        "삭제 완료",
+        "오늘의 모든 키워드를 삭제했습니다."
+    )
+
     index = selected[0]
 
     keyword = keywords.pop(index)
