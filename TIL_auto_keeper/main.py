@@ -755,11 +755,6 @@ def extraction_error(error_message):
         f"{error_message}"
     )
 
-response = client.messages.parse(
-    model="claude-haiku-5-5",
-    ...
-)
-
 # TIL 저장 버튼
 
 # =========================
@@ -778,3 +773,20 @@ extract_button = tk.Button(
 
 extract_button.pack(pady=10)
 
+# =========================
+# AI 분석 오류 처리
+# =========================
+
+def extraction_error(error_message):
+
+    extract_button.config(
+        state=tk.NORMAL,
+        text="🤖 AI 키워드 자동 추출"
+    )
+
+    messagebox.showerror(
+        "AI 분석 오류",
+        f"키워드를 추출하지 못했습니다.\n\n"
+        f"{error_message}"
+    )
+    
